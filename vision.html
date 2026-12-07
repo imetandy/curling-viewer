@@ -9,7 +9,7 @@
 <output id="lying">Waiting for rink</output><ol id="ends"></ol><button id="resetScore">Reset score</button>
 <div id="practicePanel" hidden><output id="zone" aria-live="polite"></output><button id="throw">↻ Replay practice end</button></div>
 <button id="playLive" hidden>Start gameplay</button><output id="shot" role="status"></output>
-<div id="cameraControls"><p id="quickHint" role="status"></p><button id="redo" hidden>Recalibrate rink</button><label>Camera <select id="device"><option value="">Default camera</option></select></label><button id="start">Start camera</button> <button id="stop" disabled>Stop camera</button><button id="demo">Replay moving shot</button></div>
+<div id="cameraControls"><p id="quickHint" role="status"></p><label id="loadLabel" hidden>Load rink calibration <input id="loadSetup" type="file" accept=".json"></label><button id="redo" hidden>Recalibrate rink</button><label>Camera <select id="device"><option value="">Default camera</option></select></label><button id="start">Start camera</button> <button id="stop" disabled>Stop camera</button><button id="demo">Replay moving shot</button></div>
 </aside></div>
 <details class="camera-only"><summary>Camera setup &amp; calibration</summary><p>Keep the whole house visible and the webcam fixed. With the rink empty, tap the middle of the button when the green outline follows the outer ring. If the outline is unreliable, capture the empty background here and mark four quarter-turn positions instead.</p><button id="background" disabled>Capture empty background</button> <button id="calibrate" disabled>Mark four outer-ring points</button> <label>Stone diameter (% of house diameter) <input id="ratio" type="number" min="1" max="50" value="15"></label><p id="guide"></p>
 <p>For a tape roll, place it on the screen after capture and click its colour in the video.</p><label>Tape team <select id="tapeTeam"><option>Red</option><option>Blue</option></select></label> <a href="target.html?empty" target="_blank" rel="noopener">Empty rink target</a><output id="tapeState"></output></details>
@@ -19,11 +19,41 @@
 <script src="celebration.js"></script>
 <script src="scoring.js"></script>
 <script type="module">
-import {detectHouse,detectTape,chroma,findStones,frameMotion} from './vision.js';
+import {detectHouse,detectTape,chroma,findStones,trackedStones,frameMotion} from './vision.js';
+import {loadRinkSetup} from './rink-setup.js';
+import {RinkLighting,sameLayout,persistentStones} from './lighting.js';
 const el=id=>document.getElementById(id), video=document.querySelector('video');
 const view=el('view'), mask=el('mask'), ctx=view.getContext('2d',{willReadFrequently:true}), maskCtx=mask.getContext('2d');
 let stream=null, timer=0, revision=0;
-let raw=null, background=null, colour=null, lastHouse=null, tee=null;
+let lastCameraFrame=null, raw=null, background=null, colour=null, lastHouse=null, tee=null;
+let lighting=null, captureUntil=0, candidate=null, agreeing=0, lastGood=0, stableSince=0, houseArea=0;
+function captureLights(){
+  lighting=new RinkLighting();lighting.capture(lastCameraFrame);background=lastCameraFrame;
+  captureUntil=performance.now()+3300;candidate=null;agreeing=0;lastGood=0;
+  hint('Keep the house empty while the camera samples the lights…');
+}
+let fixedRim=null,layoutHistory=[];
+const analysis=document.createElement('canvas');
+const analysisCtx=analysis.getContext('2d',{willReadFrequently:true});
+async function applySetup(file){
+  const current=revision;
+  const setup=await loadRinkSetup(file,stream.getVideoTracks()[0].label,view.width,view.height);
+  if(current!==revision)return;
+  const bank=new RinkLighting();
+  for(const frame of setup.frames)bank.capture(frame);
+  lighting=bank;background=bank.best.frame;captureUntil=0;fixedRim=setup.edges;
+  radial=setup.map;tee=setup.tee;houseArea=polygonArea(fixedRim);picking=false;colour=null;
+  el('redo').hidden=false;gameplay(true);
+}
+el('loadSetup').onchange=async()=>{
+  const file=el('loadSetup').files[0];
+  if(!file || !stream || !raw)return;
+  try{
+    await applySetup(file);
+    try{sessionStorage.setItem('curling.loadedRink',await file.text());}catch{}
+  }catch(error){alert(error.message);}
+  finally{el('loadSetup').value='';}
+};
 let quickMessage='';
 function hint(message){
   if(message!==quickMessage){el('quickHint').textContent=message;quickMessage=message;}
@@ -36,7 +66,7 @@ el('ratio').onchange=()=>{
   const value=el('ratio').valueAsNumber;
   if(value>=1 && value<=50)try{localStorage.setItem('curling.stoneRatio',String(value));}catch{}
 };
-el('redo').onclick=()=>{background=radial=tee=colour=null;picking=false;calibration=[];el('redo').hidden=true;};
+el('redo').onclick=()=>{try{sessionStorage.removeItem('curling.loadedRink');}catch{}fixedRim=null;lighting=null;captureUntil=0;layoutHistory=[];background=radial=tee=colour=null;picking=false;calibration=[];el('redo').hidden=true;};
 
 let motionReference=null, calibration=[], picking=false, radial=null, quietSince=0, lastFrameTime=0;
 const practice=new URLSearchParams(location.search).has('game');
@@ -50,7 +80,7 @@ function showScore(red,blue,label,ends=[]){
 }
 let playing=false, previousLayout=null, sawMovement=false, shots=0;
 function gameplay(active){
-  playing=active;previousLayout=null;sawMovement=false;shots=0;
+  playing=active;layoutHistory=[];candidate=null;agreeing=0;previousLayout=null;sawMovement=false;shots=0;
   clearParty();
   document.body.classList.toggle('playing',active);
   el('mode').textContent=active?'Live game':practice?'Practice':'Camera';
@@ -64,8 +94,7 @@ function landed(stones,close){
   if(!baseline){el('shot').textContent='Ready for the first delivery';return;}
   if(!sawMovement)return;
   sawMovement=false;
-  const changed=stones.filter(s=>!baseline.some(b=>b.team===s.team &&
-    Math.hypot(b.x-s.x,b.y-s.y)<=Math.max(3,(s.right-s.left)*.2)));
+  const changed=stones.filter(s=>!baseline.some(b=>sameLayout([s],[b])));
   if(!changed.length)return;
   shots++;
   const stone=changed.length===1?changed[0]:null;
@@ -127,10 +156,10 @@ el('resetScore').onclick=()=>{
   totals();
 };
 totals();window.addEventListener('storage',totals);
-el('calibrate').onclick=()=>{tee=null;calibration=[];radial=null;picking=true;el('guide').textContent='Tap outer-ring quarter-turn mark 1 of 4.';};
+el('calibrate').onclick=()=>{fixedRim=null;tee=null;calibration=[];radial=null;picking=true;el('guide').textContent='Tap outer-ring quarter-turn mark 1 of 4.';};
 el('background').onclick=()=>{
   if(!raw || !stream)return;
-  background=raw;colour=null;
+  captureLights();colour=null;
   el('tapeState').textContent='Place the roll, then click its coloured tape in the live image.';
 };
 view.onclick=e=>{
@@ -141,14 +170,14 @@ view.onclick=e=>{
   if(!radial && !picking && lastHouse){
     const map=rimMap({x,y},lastHouse.edges);
     if(!map){hint('Tap closer to the centre of the button.');return;}
-    radial=map;background=raw;tee={x,y};colour=null;el('redo').hidden=false;
-    hint('Rink ready · play a stone.');return;
+    fixedRim=lastHouse.edges;houseArea=polygonArea(fixedRim);radial=map;captureLights();tee={x,y};colour=null;el('redo').hidden=false;
+    return;
   }
   if(!background)return;
   if(picking){
     calibration.push({x,y});
     if(calibration.length===4){
-      radial=iceMap(calibration);picking=!radial;
+      radial=iceMap(calibration);houseArea=Math.PI/2*polygonArea(calibration);picking=!radial;
       if(!radial)calibration=[];
     }
     el('redo').hidden=!radial;
@@ -164,7 +193,7 @@ function reset(){
   if(practice){totals();el('zone').textContent='Red delivering';}
   motionReference=null;quietSince=lastFrameTime=0;calibration=[];radial=null;picking=false;
   el('lying').textContent='Waiting for rink';el('guide').textContent='Capture an empty background, then mark four quarter-turn positions.';el('calibrate').disabled=true;
-  raw=background=colour=null;el('background').disabled=true;
+  fixedRim=null;el('loadLabel').hidden=true;lighting=null;captureUntil=0;lastCameraFrame=raw=background=colour=null;el('background').disabled=true;
   el('tapeState').textContent='Start the camera to test a roll.';
   revision++;clearTimeout(timer);if(stream) stream.getTracks().forEach(t=>t.stop());
   stream=null;video.srcObject=null;el('stop').disabled=true;el('device').disabled=false;
@@ -173,23 +202,46 @@ function reset(){
 function processFrame(source,label){
   const width=source.videoWidth || source.width,height=source.videoHeight || source.height;
   if(!width || !height)return;
-  view.width=mask.width=Math.round(480*width/Math.max(width,height));
-  view.height=mask.height=Math.round(480*height/Math.max(width,height));
-  ctx.drawImage(source,0,0,view.width,view.height);
-  const image=ctx.getImageData(0,0,view.width,view.height);
+  const w=Math.round(480*width/Math.max(width,height)),h=Math.round(480*height/Math.max(width,height));
+  if(analysis.width!==w || analysis.height!==h){
+    analysis.width=view.width=mask.width=w;
+    analysis.height=view.height=mask.height=h;
+  }
+  analysisCtx.drawImage(source,0,0,w,h);
+  let image=analysisCtx.getImageData(0,0,w,h);
+  if(stream)lastCameraFrame=image;
+  if(!playing)ctx.drawImage(analysis,0,0);
   const now=performance.now();
-  const moving=frameMotion(motionReference,image);
+  if(stream && captureUntil){
+    lighting.capture(image);
+    if(now<captureUntil){
+      el('state').textContent='Sampling rink lighting · keep the house empty';
+      el('playLive').hidden=true;
+      return;
+    }
+    background=lighting.best.frame;captureUntil=0;
+  }
+  if(stream && lighting){
+    image=lighting.correct(image);
+    if(!image){
+      if(now-lastGood>900)el('state').textContent='Lighting interference · holding the last reading';
+      return;
+    }
+  }
+  if(playing)ctx.drawImage(analysis,0,0);
+  let moving=frameMotion(motionReference,image);
   if(moving)motionReference=image;
   if(moving || !quietSince || now-lastFrameTime>750)quietSince=now;
   lastFrameTime=now;
-  const stopped=now-quietSince>=1000;
+  let stopped=now-quietSince>=1000;
   el('playLive').hidden=!(stream && radial && background);
-  if(playing && moving && previousLayout)sawMovement=true;
+
   raw=image;el('calibrate').disabled=!background || !stream;
   el('background').disabled=!stream;
   if(stream && !background)el('tapeState').textContent='Remove the roll and capture the empty background.';
   const tape=background && colour ? detectTape(raw,background,colour) : null;
-  const {labels,house}=detectHouse(image);
+  const showMask=mask.closest('details').open && !playing;
+  const {labels,house}=stream && fixedRim && !showMask ? {labels:null,house:null} : detectHouse(image);
   lastHouse=house;
   if(stream){
     if(picking)hint(el('guide').textContent);
@@ -201,16 +253,19 @@ function processFrame(source,label){
     ctx.strokeStyle='#ffdc58';ctx.lineWidth=1.5;ctx.beginPath();
     ctx.arc(tee.x,tee.y,5,0,Math.PI*2);ctx.stroke();
   }
-  const colors=[[19,32,39],[45,146,241],[235,75,76],[140,151,156]];
-  const segmented=maskCtx.createImageData(view.width,view.height);
-  for(let i=0;i<labels.length;i++){
-    segmented.data.set(tape?.matches[i]?[255,205,0]:colors[labels[i]],4*i);
-    segmented.data[4*i+3]=255;
+  if(showMask){
+    const colors=[[19,32,39],[45,146,241],[235,75,76],[140,151,156]];
+    const segmented=maskCtx.createImageData(view.width,view.height);
+    for(let i=0;i<labels.length;i++){
+      segmented.data.set(tape?.matches[i]?[255,205,0]:colors[labels[i]],4*i);
+      segmented.data[4*i+3]=255;
+    }
+    maskCtx.putImageData(segmented,0,0);
   }
-  maskCtx.putImageData(segmented,0,0);
-  if(house){
+  const outline=fixedRim || house?.edges;
+  if(outline){
     for(const c of [ctx,maskCtx]){
-      c.beginPath();house.edges.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.strokeStyle='#73ff5d';c.lineWidth=2;c.stroke();
+      c.beginPath();outline.forEach(({x,y},i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.strokeStyle='#73ff5d';c.lineWidth=2;c.stroke();
     }
   }
   if(tape){
@@ -227,14 +282,30 @@ function processFrame(source,label){
   if(!house && (!radial || !background)) situation+=' · house unavailable';
   else if(!radial || !background) situation+=' · calibrate for score';
   else if(!(fraction>=.01 && fraction<=.5)) situation+=' · enter stone diameter';
-  else if(stopped || practice){
-    const detected=findStones(image,background,labels,radial,playing?Infinity:fraction);
+  else if(stopped || practice || (stream && radial)){
+    const expectedArea=stream ? houseArea*fraction*fraction : 0;
+    let detected=lighting
+      ? trackedStones(image,lighting,radial,expectedArea,1+(playing ? .45 : fraction))
+      : findStones(image,background,labels,radial,fraction);
     const roll=tape?.roll;
-    if(roll){
+    if(roll && (!expectedArea || (roll.count>=expectedArea*.08 && roll.count<=expectedArea*3))){
       const d=radial(roll);
       const overlaps=detected.filter(s=>s.x>=roll.left-2 && s.x<=roll.right+2 && s.y>=roll.top-2 && s.y<=roll.bottom+2);
       for(const s of overlaps)detected.splice(detected.indexOf(s),1);
       if(Number.isFinite(d))detected.push({...roll,team:el('tapeTeam').value,cm:d});
+    }
+    if(stream){
+      layoutHistory=layoutHistory.filter(f=>now-f.time<=6500).slice(-6);
+      layoutHistory.push({time:now,stones:detected});
+      detected=persistentStones(layoutHistory);
+      moving=!sameLayout(candidate,detected);
+      if(moving || now-lastGood>6500){
+        candidate=detected;stableSince=now;agreeing=0;
+      }
+      if(playing && previousLayout && !sameLayout(previousLayout,detected))sawMovement=true;
+      lastGood=now;
+      stopped=++agreeing>=3 && now-stableSince>=1000;
+      situation=moving?'Movement detected':stopped?'Stopped':'Settling';
     }
     const stones=detected.filter(s=>s.cm<=1+fraction);
     for(const stone of stones){
@@ -249,16 +320,22 @@ function processFrame(source,label){
     if(practice && !awarded && stopped && redInside && !close && score.points){
       award(score,Math.min(...stones.filter(s=>s.team===score.team).map(s=>s.cm)));
     }
+    if(stopped && playing)situation+=' · '+stones.filter(s=>s.team==='Red').length+' red, '+stones.filter(s=>s.team==='Blue').length+' blue in house';
     if(stopped)situation+=' · '+(close?'Close call — measure':score.points?score.team+' lying '+score.points:'No counters detected');
   }
   if(el('lying').textContent!==situation)el('lying').textContent=situation;
-  const message=label+' · '+(house?'House detected · rim coverage '+house.hits+'/64':'Searching for house');
+  const message=label+' · '+(radial?'Calibrated rink':house?'House detected · rim coverage '+house.hits+'/64':'Searching for house');
   if(el('state').textContent!==message)el('state').textContent=message;
 }
 async function start(){
   reset();const current=revision;el('device').disabled=true;el('state').textContent='Opening camera…';
   try{
-    const camera=el('device').value;
+    let camera=el('device').value;
+    const match=new URLSearchParams(location.search).get('camera');
+    if(!camera && match){
+      const devices=await navigator.mediaDevices.enumerateDevices();
+      camera=devices.find(d=>d.kind==='videoinput' && d.label.toLowerCase().includes(match.toLowerCase()))?.deviceId;
+    }
     const opened=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},...(camera?{deviceId:{exact:camera}}:{})},audio:false});
     if(current!==revision){opened.getTracks().forEach(t=>t.stop());return;}
     stream=opened;video.srcObject=stream;await video.play();
@@ -266,14 +343,19 @@ async function start(){
     if(current!==revision)return;
     el('device').replaceChildren(...devices.filter(d=>d.kind==='videoinput').map((d,i)=>new Option(d.label||'Camera '+(i+1),d.deviceId)));
     const track=stream.getVideoTracks()[0];el('device').value=track.getSettings().deviceId;
-    el('stop').disabled=false;el('device').disabled=false;
+    el('loadLabel').hidden=false;el('stop').disabled=false;el('device').disabled=false;
     track.onended=()=>{if(current===revision){reset();el('state').textContent='Camera disconnected.';}};
     function next(){
       if(current!==revision)return;
       if(video.readyState>=2)processFrame(video,'Live · '+track.label);
-      timer=setTimeout(next,150);
+      timer=setTimeout(next,90);
     }
     next();
+    let saved;
+    try{saved=sessionStorage.getItem('curling.loadedRink');}catch{}
+    if(saved && raw){
+      try{await applySetup(new Blob([saved]));}catch{hint('Camera setup changed. Calibrate the empty rink.');}
+    }
   }catch(error){if(current===revision){reset();el('state').textContent='Camera unavailable · '+error.name+'. Check browser camera permissions.';}}
 }
 // Paint the practice broadcast after analysing the unadorned camera fixture.

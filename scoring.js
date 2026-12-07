@@ -63,3 +63,44 @@ function rimMap(centre,edges){
     return Number.isFinite(denominator) && denominator>0 ? d*(a+b)/denominator : Infinity;
   };
 }
+
+function polygonArea(points){
+  let twice=0;
+  for(let i=0;i<points.length;i++)twice+=cross(points[i],points[(i+1)%points.length]);
+  return Math.abs(twice)/2;
+}
+
+// Fit a projected circular rim from five visible boundary points. Normalized
+// coordinates keep the five-variable linear solve well conditioned.
+function visibleRim(points){
+  const cx=points.reduce((sum,p)=>sum+p.x,0)/5,cy=points.reduce((sum,p)=>sum+p.y,0)/5;
+  const scale=Math.max(...points.map(p=>Math.hypot(p.x-cx,p.y-cy)));
+  if(scale<12)return null;
+  const rows=points.map(p=>{
+    const x=(p.x-cx)/scale,y=(p.y-cy)/scale;
+    return [x*x,2*x*y,y*y,x,y,1];
+  });
+  for(let i=0;i<5;i++){
+    let pivot=i;
+    for(let j=i+1;j<5;j++)if(Math.abs(rows[j][i])>Math.abs(rows[pivot][i]))pivot=j;
+    [rows[i],rows[pivot]]=[rows[pivot],rows[i]];
+    const divisor=rows[i][i];if(Math.abs(divisor)<1e-5)return null;
+    for(let k=i;k<6;k++)rows[i][k]/=divisor;
+    for(let j=0;j<5;j++){
+      if(j===i)continue;
+      const factor=rows[j][i];
+      for(let k=i;k<6;k++)rows[j][k]-=factor*rows[i][k];
+    }
+  }
+  const [a,b,c,d,e]=rows.map(row=>row[5]),det=a*c-b*b;
+  if(det<=0)return null;
+  const x=(b*e-c*d)/(2*det),y=(b*d-a*e)/(2*det),level=1-(d*x+e*y)/2;
+  const edges=[];
+  for(let i=0;i<64;i++){
+    const u=Math.cos(i*Math.PI/32),v=Math.sin(i*Math.PI/32);
+    const r=Math.sqrt(level/(a*u*u+2*b*u*v+c*v*v));
+    if(!Number.isFinite(r) || r>4)return null;
+    edges.push({x:cx+scale*(x+r*u),y:cy+scale*(y+r*v)});
+  }
+  return edges;
+}

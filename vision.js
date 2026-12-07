@@ -113,3 +113,49 @@ export function frameMotion(a,b){
   }
   return changed>Math.max(7,b.width*b.height*.00023);
 }
+
+// Combine coloured fragments on the scale of a handle, then locate its pale
+// base when visible. The base is closer to the ice plane on an angled camera.
+export function trackedStones(frame,lighting,radial,expectedArea,limit){
+  const labels=lighting.teams;
+  for(let i=0;i<labels.length;i++)if(!lighting.foreground[i])labels[i]=0;
+  const parts=findStones(frame,lighting.best.frame,labels,radial,limit-1)
+    .filter(p=>p.count>=Math.max(20,expectedArea*.021) && p.count<=expectedArea*3)
+    .sort((a,b)=>b.count-a.count);
+  const radius=Math.max(5,Math.sqrt(expectedArea)*.79),stones=[];
+  while(parts.length){
+    const seed=parts.shift(),group=[seed];
+    for(let i=parts.length-1;i>=0;i--){
+      const p=parts[i];
+      if(p.team===seed.team && Math.hypot(p.x-seed.x,p.y-seed.y)<=radius)group.push(...parts.splice(i,1));
+    }
+    const count=group.reduce((n,p)=>n+p.count,0);
+    if(count<Math.max(20,expectedArea*.033))continue;
+    const x=group.reduce((n,p)=>n+p.count*p.x,0)/count;
+    let y=group.reduce((n,p)=>n+p.count*p.y,0)/count;
+    const left=Math.min(...group.map(p=>p.left)),right=Math.max(...group.map(p=>p.right));
+    const top=Math.min(...group.map(p=>p.top));
+    let bottom=Math.max(...group.map(p=>p.bottom));
+    const half=Math.max(3,Math.min(radius*.55,(right-left+1)*.45));
+    let base=0;
+    for(let row=Math.ceil(y);row<=Math.min(frame.height-1,y+radius);row++){
+      let pale=0;
+      for(let col=Math.max(0,Math.ceil(x-half));col<=Math.min(frame.width-1,x+half);col++){
+        const i=row*frame.width+col;
+        if(lighting.foreground[i] && !labels[i])pale++;
+      }
+      if(pale>half*.8)base=row;
+    }
+    if(base>y+3){y=Math.max(y,base-half*.32);bottom=Math.max(bottom,base);}
+    const stone={team:seed.team,x,y,top,bottom,left,right,count,cm:radial({x,y})};
+    if(stone.cm<=limit)stones.push(stone);
+  }
+  // A colour cast on the body can produce a second colour below its handle.
+  // Resolve it only when both components share the same contact point.
+  return stones.filter(stone=>!stones.some(handle=>
+    handle.team!==stone.team && handle.top+radius*.16<stone.top &&
+    Math.hypot(handle.x-stone.x,handle.y-stone.y)<radius*.34 &&
+    Math.min(handle.right,stone.right)-Math.max(handle.left,stone.left)>
+      .5*Math.min(handle.right-handle.left,stone.right-stone.left)
+  ));
+}
