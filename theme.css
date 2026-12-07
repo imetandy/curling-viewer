@@ -1,0 +1,31 @@
+/* Shared look: slanted navy → electric → cyan → frost bands with film grain (bands.svg). */
+:root{--ink:#0c0e52;--navy:#161b8c;--electric:#2f5cf0;--azure:#2d9ae8;--cyan:#5fd0e6;--mint:#c9f4ef;--frost:#f2fdfb;--muted:#4a5590;--red:#ff4766;--blue:#2f6bff;
+  --sweep:linear-gradient(100deg,var(--ink),var(--navy) 22%,var(--electric) 48%,var(--azure) 66%,var(--cyan) 82%,var(--mint));
+  --bands:url(bands.svg)}
+html{background:linear-gradient(rgba(242,253,251,.86),rgba(242,253,251,.78)),var(--bands) center/480px 240px fixed var(--frost)}
+body{color:var(--ink);background:none;font-family:system-ui,sans-serif}
+h1{font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.035em;line-height:.95;background:var(--sweep);-webkit-background-clip:text;background-clip:text;color:transparent;padding:.06em .12em .06em 0;width:fit-content}
+h2{font-size:14px;font-weight:850;text-transform:uppercase;letter-spacing:.12em}
+a{color:var(--electric);font-weight:650;text-decoration-thickness:2px;text-underline-offset:3px}a:hover{color:var(--ink)}
+small{color:var(--muted)}
+button,select,input{border:1.5px solid var(--ink);border-radius:0;background:var(--frost);color:var(--ink);font-weight:600}
+button{padding:7px 14px}
+button:enabled:hover{background:var(--mint);filter:none}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+#capture,#save,#record,#start,#throw,#calibrate{background:linear-gradient(110deg,var(--ink),var(--navy) 45%,var(--electric));border-color:var(--ink);color:#fff}
+#capture:enabled:hover,#save:enabled:hover,#record:enabled:hover,#start:enabled:hover,#throw:enabled:hover,#calibrate:enabled:hover{background:linear-gradient(110deg,var(--navy),var(--electric) 55%,var(--azure))}
+aside,.panel{background:rgba(255,255,255,.94);border-radius:0;box-shadow:0 1px 0 rgba(12,14,82,.08);border-top:6px solid;border-image:var(--sweep) 1}
+.frame{background:var(--ink);border-radius:0}
+.board,#practicePanel{position:relative;border-radius:0;color:#fff;background:linear-gradient(100deg,rgba(12,14,82,.9) 15%,rgba(12,14,82,.55) 50%,rgba(12,14,82,.88) 85%),var(--bands) 0 0/480px 240px}
+.board h2,#practicePanel strong{color:var(--mint)}
+.matchline{border-color:rgba(201,244,239,.3)}
+.total{font-style:italic;font-weight:900;text-shadow:3px 3px 0 var(--electric),0 0 18px var(--ink)}.side b{text-shadow:0 0 10px var(--ink)}
+.red{border-color:var(--red)}.blue{border-color:var(--cyan)}
+.board button,#practicePanel button{background:transparent;color:#fff;border-color:var(--mint)}
+.board button:enabled:hover,#practicePanel button:enabled:hover{background:rgba(201,244,239,.18)}
+.board summary{color:var(--mint);font-weight:700}
+.game-actions{border-color:var(--mint)}
+dialog{border:0;border-radius:0;background:var(--ink);color:#fff;box-shadow:0 0 0 6px var(--frost),0 0 0 9px var(--electric)}
+dialog::backdrop{background:linear-gradient(rgba(12,14,82,.72),rgba(12,14,82,.72)),var(--bands) 0 0/480px 240px}
+dialog button{background:transparent;color:#fff;border-color:var(--mint)}
+canvas{border-radius:0}

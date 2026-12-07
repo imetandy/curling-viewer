@@ -1,10 +1,12 @@
 // A short, silent lane-screen animation. All positions use a 720 × 360 stage.
+let curlGrain;
 function drawCurlScene(ctx, team, seconds) {
   const blue = team === 'Blue';
-  const accent = blue ? '#4199ff' : '#ff544f';
-  const accentDark = blue ? '#1549aa' : '#a42949';
-  const gold = '#ffd554';
-  const ink = '#162046';
+  const accent = blue ? '#2f8bff' : '#ff4766';
+  const accentDark = blue ? '#1b2cc0' : '#a3194a';
+  const gold = '#c9f4ef';
+  const ink = '#0c0e52';
+  const sweep = ['#0c0e52','#161b8c','#2f5cf0','#2d9ae8','#5fd0e6','#f2fdfb'];
   const tau = Math.PI * 2;
   const clamp = n => Math.max(0, Math.min(1, n));
   function oval(x,y,rx,ry,fill) {
@@ -22,15 +24,22 @@ function drawCurlScene(ctx, team, seconds) {
     ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.restore();
   }
   ctx.fillStyle=ink;ctx.fillRect(0,0,720,360);
-  for(let i=0;i<23;i++)star((i*137+25)%720,(i*47+19)%155,2+i%4,0,'#98aded');
-  ctx.fillStyle='#263961';ctx.beginPath();ctx.moveTo(130,155);ctx.lineTo(640,155);ctx.lineTo(810,360);ctx.lineTo(-110,360);ctx.fill();
-  for(const [r,color] of [[150,'#539aca'],[109,'#dbf4f1'],[67,accentDark],[26,'#fff8cd']])oval(515,213,r,r*.29,color);
+  const drift=(seconds*24)%160;
+  for(let row=0;row<2;row++)for(let i=-2;i<6;i++){
+    const x=i*160+(row?80:0)+(row?-drift:drift), y=row*80, g=ctx.createLinearGradient(x+20,y+80,x+200,y);
+    sweep.forEach((c,k)=>g.addColorStop(row?1-k/5:k/5,c));
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x,y+80);ctx.lineTo(x+60,y);ctx.lineTo(x+220,y);ctx.lineTo(x+160,y+80);ctx.fill();
+  }
+  ctx.fillStyle='rgba(12,14,82,.38)';ctx.fillRect(0,0,720,160);
+  const lane=ctx.createLinearGradient(0,155,0,360);lane.addColorStop(0,'#2f5cf0');lane.addColorStop(1,ink);
+  ctx.fillStyle=lane;ctx.beginPath();ctx.moveTo(130,155);ctx.lineTo(640,155);ctx.lineTo(810,360);ctx.lineTo(-110,360);ctx.fill();
+  for(const [r,color] of [[150,'#5fd0e6'],[109,'#f2fdfb'],[67,accentDark],[26,'#f2fdfb']])oval(515,213,r,r*.29,color);
   const t=1-Math.pow(1-clamp(seconds/1.32),2);
   const p=pathAt(t);
   if(t<1){
     for(let i=7;i>=1;i--){
       const trail=pathAt(Math.max(0,t-i*.032));
-      oval(trail.x,trail.y+9,21-i*2,4,'#8dd6e8');
+      oval(trail.x,trail.y+9,21-i*2,4,'#c9f4ef');
     }
   }
   const impact=clamp((seconds-1.15)/.65);
@@ -49,19 +58,29 @@ function drawCurlScene(ctx, team, seconds) {
     ctx.save();ctx.translate(342,92);ctx.rotate(-.065);ctx.scale(.84+.16*pop,.84+.16*pop);
     ctx.textAlign='center';ctx.font='italic 1000 88px system-ui';ctx.lineJoin='round';
     ctx.lineWidth=13;ctx.strokeStyle=ink;ctx.strokeText('GOOD CURL!',3,7);ctx.fillStyle=accentDark;ctx.fillText('GOOD CURL!',3,7);
-    ctx.lineWidth=5;ctx.strokeText('GOOD CURL!',0,0);ctx.fillStyle=gold;ctx.fillText('GOOD CURL!',0,0);ctx.restore();
+    const shine=ctx.createLinearGradient(0,-60,0,10);shine.addColorStop(0,'#fff');shine.addColorStop(1,'#5fd0e6');
+    ctx.lineWidth=5;ctx.strokeText('GOOD CURL!',0,0);ctx.fillStyle=shine;ctx.fillText('GOOD CURL!',0,0);ctx.restore();
   }
-  ctx.fillStyle='#101936';ctx.fillRect(0,309,720,51);
-  ctx.fillStyle=accent;ctx.fillRect(0,309,10,51);
-  ctx.fillStyle='#fff';ctx.font='bold 23px system-ui';ctx.textAlign='left';ctx.fillText(team.toUpperCase()+' TEAM',25,343);
+  if(!curlGrain){
+    curlGrain=document.createElement('canvas');curlGrain.width=curlGrain.height=128;
+    const g=curlGrain.getContext('2d'),d=g.createImageData(128,128);
+    for(let i=0;i<d.data.length;i+=4){d.data[i]=d.data[i+1]=d.data[i+2]=Math.random()*255;d.data[i+3]=34;}
+    g.putImageData(d,0,0);
+  }
+  ctx.fillStyle=ctx.createPattern(curlGrain,'repeat');ctx.fillRect(0,0,720,309);
+  ctx.fillStyle=ink;ctx.fillRect(0,309,720,51);
+  const bar=ctx.createLinearGradient(0,0,720,0);sweep.forEach((c,k)=>bar.addColorStop(k/5,c));
+  ctx.fillStyle=bar;ctx.fillRect(0,309,720,4);
+  ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(0,313);ctx.lineTo(18,313);ctx.lineTo(8,360);ctx.lineTo(0,360);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='italic 900 23px system-ui';ctx.textAlign='left';ctx.fillText(team.toUpperCase()+' TEAM',25,343);
 }
 
 function drawClubStone(ctx,x,y,team,scale=1,tilt=0){
-  const ink="#162046",accent=team==="Blue"?"#4199ff":"#ff544f",accentDark=team==="Blue"?"#1549aa":"#a42949";
+  const ink="#0c0e52",accent=team==="Blue"?"#2f8bff":"#ff4766",accentDark=team==="Blue"?"#1b2cc0":"#a3194a";
   function oval(x,y,rx,ry,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,2*Math.PI);ctx.fill();}
   ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-  ctx.rotate(tilt);oval(0,17,49,10,'#162946');oval(0,4,49,21,'#57647e');
-  oval(0,-3,48,20,'#adbbca');oval(0,-8,42,15,'#d3dee1');
+  ctx.rotate(tilt);oval(0,17,49,10,ink);oval(0,4,49,21,'#4a5590');
+  oval(0,-3,48,20,'#a9b6dc');oval(0,-8,42,15,'#dce6f5');
   oval(0,-12,30,10,accentDark);oval(0,-15,28,8,accent);
   ctx.lineCap='round';ctx.lineWidth=8;ctx.strokeStyle=accent;
   ctx.beginPath();ctx.moveTo(-16,-16);ctx.quadraticCurveTo(-27,-35,-8,-32);ctx.lineTo(15,-30);ctx.stroke();

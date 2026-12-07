@@ -2,12 +2,12 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Curling Viewer</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#172d3a;font:16px/1.45 system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:24px}h1{letter-spacing:-.05em;margin:0;font-size:clamp(32px,5vw,60px)}h2{font-size:20px;margin:0 0 10px}p{margin:6px 0 14px}button,select,input{font:inherit;border:1px solid #71858d;border-radius:6px;padding:7px;background:white;color:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}#capture,#save{background:#144153;color:white}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:16px}aside,.panel{background:white;border-radius:12px;padding:18px}.frame{background:#172d3a;min-height:160px;display:grid;align-items:center;border-radius:6px;overflow:hidden;color:white;text-align:center}canvas,video{width:100%;display:block}canvas{cursor:crosshair;touch-action:manipulation}[hidden]{display:none!important}input[type=number]{width:90px}ol{padding-left:26px}li{padding:5px;font-variant-numeric:tabular-nums}small{color:#475e68}@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:14px}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:24px}h1{letter-spacing:-.05em;margin:0;font-size:clamp(32px,5vw,60px)}h2{font-size:20px;margin:0 0 10px}p{margin:6px 0 14px}button,select,input{font:inherit;padding:7px}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:16px}aside,.panel{padding:18px}.frame{min-height:160px;display:grid;align-items:center;overflow:hidden;color:white;text-align:center}canvas,video{width:100%;display:block}canvas{cursor:crosshair;touch-action:manipulation}[hidden]{display:none!important}input[type=number]{width:90px}ol{padding-left:26px}li{padding:5px;font-variant-numeric:tabular-nums}@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:14px}}
 
-.board{background:#102c3b;color:#fff;padding:clamp(16px,3vw,34px);border-radius:10px;margin:12px 0 20px}
-.matchline,.scoreline{display:flex;align-items:center;justify-content:space-between;gap:12px}.matchline{border-bottom:1px solid #49616c;padding-bottom:12px}.matchline h2{margin:0}.scoreline{padding:14px 0}.side{display:flex;align-items:center;gap:12px;font-weight:700}.total{font:750 clamp(44px,8vw,84px)/1 system-ui;font-variant-numeric:tabular-nums}.red,.blue{border-bottom:5px solid #ff726f}.blue{border-color:#63aeff}.board details{margin-top:10px}.board button{font-size:14px}.board ol{margin:6px 0}.board summary{cursor:pointer}.board output{font-weight:650}.game-actions{border-top:1px solid #ced9dd;margin-top:16px;padding-top:14px}#record{background:#144153;color:white}.scoreline b{font-size:clamp(14px,2.5vw,24px)}@media(prefers-reduced-motion:no-preference){button{transition:background-color .16s}button:enabled:hover{filter:brightness(.93)}.total.flash{animation:score .35s ease-out}@keyframes score{from{transform:scale(1.12)}to{transform:scale(1)}}}
-</style></head><body><main><h1>Curling Viewer</h1>
-<p><a id="modeLink" href="?debug=1">Open debug rink</a> · <a href="vision.html?game">Play debug game</a> · <a href="target.html" target="_blank" rel="noopener">Open camera target</a> · <a href="vision.html">Live rink detection</a></p>
+.board{padding:clamp(16px,3vw,34px);margin:12px 0 20px}
+.matchline,.scoreline{display:flex;align-items:center;justify-content:space-between;gap:12px}.matchline{border-bottom:1px solid;padding-bottom:12px}.matchline h2{margin:0}.scoreline{padding:14px 0}.side{display:flex;align-items:center;gap:12px;font-weight:700}.total{font:750 clamp(44px,8vw,84px)/1 system-ui;font-variant-numeric:tabular-nums}.red,.blue{border-bottom:5px solid}.board details{margin-top:10px}.board button{font-size:14px}.board ol{margin:6px 0}.board summary{cursor:pointer}.board output{font-weight:650}.game-actions{border-top:1px solid;margin-top:16px;padding-top:14px}.scoreline b{font-size:clamp(14px,2.5vw,24px)}@media(prefers-reduced-motion:no-preference){button{transition:background-color .16s}.total.flash{animation:score .35s ease-out}@keyframes score{from{transform:scale(1.12)}to{transform:scale(1)}}}
+</style><link rel="stylesheet" href="theme.css"></head><body><main><h1>Curling Viewer</h1>
+<p><a id="modeLink" href="?debug=1">Open debug rink</a> · <a href="vision.html?game">Play debug game</a> · <a href="target.html" target="_blank" rel="noopener">Open camera target</a> · <a href="vision.html">Live rink detection</a> · <a href="animations.html">Animation catalogue</a></p>
 <section class="board" aria-label="Match scoreboard"><div class="matchline"><h2>Match scoreboard</h2><span id="endLabel"></span></div>
 <div class="scoreline"><div class="side red"><b>Red</b><span class="total" id="redTotal">0</span></div><div class="side blue"><span class="total" id="blueTotal">0</span><b>Blue</b></div></div>
 <output id="matchState" aria-live="polite"></output><details><summary>Scorecard</summary><ol id="history"></ol><button id="reopen">Undo last end</button> <button id="restart">New match</button></details></section>
@@ -21,7 +21,7 @@
 <label>Stone colour <select id="team"><option>Red</option><option>Blue</option></select></label>
 <ol id="ranking"></ol><div class="controls"><button id="undo" disabled>Undo point</button><button id="save" disabled>Save CSV</button><button id="photo" disabled>Save marked image</button></div>
 <small>Distances are estimates from the button centre to each marked stone centre. Use a physical measure for close calls.</small><div class="game-actions"><h2>Score this end</h2><p>Mark every stone touching the house. Leave out stones fully outside it.</p><p id="prediction" aria-live="polite"></p><button id="record" disabled>Record end</button></div></aside></div></main>
-<dialog id="celebration" aria-label="Good curl celebration" style="width:min(94vw,720px);border:0;padding:0;border-radius:12px;background:#101936;color:white"><canvas id="arcade" width="720" height="360" style="cursor:default"></canvas><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px"><span id="shot"></span><button id="skip">Dismiss</button></div></dialog>
+<dialog id="celebration" aria-label="Good curl celebration" style="width:min(94vw,720px);padding:0"><canvas id="arcade" width="720" height="360" style="cursor:default"></canvas><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px"><span id="shot"></span><button id="skip">Dismiss</button></div></dialog>
 <script src="scoring.js"></script>
 <script src="celebration.js"></script>
 <script>
@@ -126,7 +126,7 @@ function render() {
   const size = Math.max(5,canvas.width/125);
   ctx.font = 'bold '+(size*2)+'px system-ui';
   points.forEach((p,i) => {
-    ctx.fillStyle = i<anchors() ? '#18393e' : p.team==='Red' ? '#c12635' : '#164faa';
+    ctx.fillStyle = i<anchors() ? '#0c0e52' : p.team==='Red' ? '#e8304f' : '#2448e0';
     ctx.strokeStyle = 'white'; ctx.lineWidth = size/4;
     ctx.beginPath(); ctx.arc(p.x,p.y,size,0,Math.PI*2); ctx.fill(); ctx.stroke();
     const label = i<anchors() ? (angled()?'Mark '+(i+1):['Centre','Radius'][i]) : p.team+' '+(i-anchors()+1);
@@ -239,17 +239,17 @@ function loadDebug() {
   layout = layouts[el('scenario').value];
   canvas.width=frame.width=800; canvas.height=frame.height=480;
   const surface=frame.getContext('2d');
-  surface.fillStyle='#e7f2f4';surface.fillRect(0,0,800,480);
-  for(const [r,color] of [[100,'#608ba4'],[70,'#f7fcff'],[40,'#ba6466'],[12.5,'#fafafa']]) drawRing(surface,r,color);
-  disc(surface,400,240,3,'#152d36');
+  surface.fillStyle='#eefbfa';surface.fillRect(0,0,800,480);
+  for(const [r,color] of [[100,'#2d9ae8'],[70,'#f7fefd'],[40,'#e0506a'],[12.5,'#fafafa']]) drawRing(surface,r,color);
+  disc(surface,400,240,3,'#0c0e52');
   if(angled()) rinkMarks.forEach(([x,y],i)=>{
-    const mark=debugPixel(x,y);disc(surface,mark.x,mark.y,4,'#172d3a');
-    surface.fillStyle='#172d3a';surface.font='bold 15px system-ui';surface.fillText(String(i+1),mark.x+6,mark.y-5);
+    const mark=debugPixel(x,y);disc(surface,mark.x,mark.y,4,'#0c0e52');
+    surface.fillStyle='#0c0e52';surface.font='bold 15px system-ui';surface.fillText(String(i+1),mark.x+6,mark.y-5);
   });
   for(const [x,y,team] of layout) {
     const p=debugPixel(x,y);
-    disc(surface,p.x,p.y,30,'#344750');
-    disc(surface,p.x,p.y,22,team==='Red'?'#de3738':'#2264d2');
+    disc(surface,p.x,p.y,30,'#2a3160');
+    disc(surface,p.x,p.y,22,team==='Red'?'#ff4766':'#2f6bff');
     disc(surface,p.x,p.y,2,'#fff');
   }
   frameId=crypto.randomUUID(); capturedAt=new Date().toISOString(); points.length=0;

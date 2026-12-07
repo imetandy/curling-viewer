@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Animation catalogue</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif}main{max-width:1400px;margin:auto;padding:24px}h1{margin:0;font-size:clamp(32px,5vw,60px)}p{margin:6px 0 14px}[hidden]{display:none!important}
+.controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:16px 0 8px}.controls label{display:flex;gap:6px;align-items:center}select,input,button{font:inherit;padding:6px 10px}button{cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:14px;padding:5px 11px}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+section>h2{margin:28px 0 12px;display:flex;gap:10px;align-items:baseline}section>h2 small{font-weight:600;letter-spacing:0;text-transform:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
+.card{background:rgba(255,255,255,.96);display:flex;flex-direction:column;cursor:pointer;border-top:6px solid;border-image:var(--sweep) 1;box-shadow:0 1px 0 rgba(12,14,82,.08)}
+.card:hover figure div,.card:focus-visible figure div{transform:scale(1.05)}
+figure{margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--ink);display:flex;align-items:flex-end}
+figure div{position:absolute;inset:0;background:center/cover;transition:transform .5s}
+figure::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(12,14,82,.88))}
+figure h3,.src,.mvp{position:relative;z-index:1}
+figure h3{margin:0;padding:12px 14px;color:#fff;font:italic 900 clamp(22px,2.3vw,30px)/1 system-ui;letter-spacing:-.03em;text-shadow:3px 3px 0 var(--electric),0 0 14px var(--ink)}
+figure h3 small{display:block;color:var(--mint);font:italic 700 13px system-ui;letter-spacing:0;text-shadow:none;margin-top:4px}
+.src,.mvp{position:absolute;top:10px;font:800 12px system-ui;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;background:var(--frost);color:var(--ink)}.src{right:10px}.mvp{left:10px;background:var(--cyan)}
+.src.cam{background:var(--mint)}.src.op{background:#ffd8df}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tag{margin:0;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.tag b{color:var(--ink)}
+blockquote{margin:0;font:italic 500 17px/1.4 Georgia,serif;color:var(--ink)}
+dl{margin:auto 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;border-top:1px solid rgba(12,14,82,.12);padding-top:8px}dt{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:11px;padding-top:2px;color:var(--muted)}dd{margin:0}
+.plain .tag,.plain blockquote,.plain .lane .tag,.plain .lane .quote{display:none!important}
+dialog{width:min(96vw,1100px);padding:0}
+.lane{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--ink);color:#fff;--accent:var(--red)}
+.lane.blue{--accent:var(--cyan)}
+.lane .bg{position:absolute;inset:-2%;background:center/cover}
+.lane::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,rgba(12,14,82,.92) 18%,rgba(12,14,82,.35) 62%,rgba(12,14,82,.6)),linear-gradient(transparent 55%,rgba(12,14,82,.9))}
+.lane .copy{position:absolute;z-index:1;left:5%;right:8%;bottom:9%;display:flex;flex-direction:column;gap:2.2cqw}
+.lane{container-type:inline-size}
+.lane h2{margin:0;font:italic 1000 9cqw/.92 system-ui;letter-spacing:-.04em;text-transform:uppercase;color:#fff;-webkit-text-stroke:.5cqw var(--ink);paint-order:stroke;text-shadow:.6cqw .7cqw 0 var(--accent)}
+.lane .tag{color:var(--mint);font-size:1.7cqw;letter-spacing:.12em;border-left:.6cqw solid var(--accent);padding-left:1.2cqw}.lane .tag b{color:#fff}
+.lane .quote{margin:0;max-width:70%;font:italic 400 2.6cqw/1.35 Georgia,serif;color:var(--frost)}
+.lane .credit{position:absolute;z-index:1;right:1.4cqw;bottom:1cqw;font-size:1.1cqw;color:rgba(242,253,251,.7)}
+.lane .bar{position:absolute;z-index:1;left:0;right:0;bottom:0;height:.6cqw;background:var(--sweep)}
+@media(prefers-reduced-motion:no-preference){.lane.go .bg{animation:push 9s ease-out both}.lane.go h2{animation:pop .45s cubic-bezier(.2,1.6,.4,1) .25s both}.lane.go .tag{animation:slide .5s ease-out .7s both}.lane.go .quote{animation:fade 1.2s ease-out 1.3s both}
+@keyframes push{from{transform:scale(1.14)}to{transform:scale(1)}}@keyframes pop{from{transform:scale(.6) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}@keyframes slide{from{transform:translateX(-30px);opacity:0}}@keyframes fade{from{opacity:0;filter:blur(4px)}}}
+.playbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 14px}.playbar span{font-size:14px;color:var(--mint)}
+footer{margin-top:36px;font-size:13px;color:var(--muted)}
+</style><link rel="stylesheet" href="theme.css"></head><body><main>
+<h1>Animation catalogue</h1>
+<p><a href="index.html">Curling viewer</a> · <a href="index.html?debug=1">Debug rink</a> · <a href="vision.html?game">Debug game</a> · Source: <a href="docs/animation-catalogue.md">docs/animation-catalogue.md</a></p>
+<p>Every reaction with its MLF project still, gag and narrator line. Click a card to play it as a lane screen.</p>
+<div class="controls">
+<div class="chips" id="sections" role="group" aria-label="Section"></div>
+</div>
+<div class="controls">
+<label>Project <select id="project"><option value="">All projects</option></select></label>
+<label>Source <select id="source"><option value="">Any</option><option>Now</option><option>Cam+</option><option>Op</option></select></label>
+<label>Team <select id="team"><option>Red</option><option>Blue</option></select></label>
+<label><input type="checkbox" id="mvpOnly"> First batch only</label>
+<label><input type="checkbox" id="plain"> Plain mode</label>
+<input type="search" id="q" placeholder="Search titles and lines" aria-label="Search">
+<output id="count"></output>
+</div>
+<div id="list"><p id="msg">Loading the catalogue…</p></div>
+<footer><p>Narrator lines are original writing in a wildlife-documentary style, not quotes. Project stills are from the MLF portfolio drive (05_Portfolio), reduced for screen: <span id="credits"></span>.</p></footer>
+</main>
+<dialog id="play" aria-label="Animation preview"><div class="lane" id="lane"><div class="bg"></div><div class="copy"><p class="tag"></p><h2></h2><p class="quote"></p></div><span class="credit"></span><div class="bar"></div></div>
+<div class="playbar"><span id="pos"></span><div><label style="color:#fff"><input type="checkbox" id="speak"> Speak line</label> <button id="prev">◀ Prev</button> <button id="again">Replay</button> <button id="next">Next ▶</button> <button id="close">Close</button></div></div></dialog>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const P={
+  distortions:['Distortions in Spacetime',/Distortions/,''],
+  eyes:['In the Eyes of the Animal',/Eyes of the Animal/,'photo Luca Marziale'],
+  treehugger:['Treehugger: Wawona',/Treehugger/,''],
+  'works-of-nature':['Works of Nature',/Works of Nature/,'ACMI 2023'],
+  oak:['Of the Oak',/Of the Oak/,'photo Sandra Ciampone'],
+  tides:['The Tides Within Us',/Tides Within Us/,'photo Sandra Ciampone'],
+  evolver:['Evolver',/Evolver/,'Seoul 2023'],
+  'ocean-of-air':['We Live in an Ocean of Air',/Ocean of Air/,''],
+  sanctuary:['Sanctuary of the Unseen Forest',/Sanctuary/,''],
+  'sweet-dreams':['Sweet Dreams',/Sweet Dreams/,'Chicky Ricky and Penny Peckish'],
+  mlf:['Marshmallow Laser Feast',/./,'Laser Forest'],
+};
+const img=k=>`assets/projects/${k}.jpg`;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const md=s=>esc(s.replace(/\\(.)/g,'$1')).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>');
+const flat=s=>s.replace(/\\(.)/g,'$1').replace(/\*/g,'');
+const key=s=>flat(s).toUpperCase().replace(/\(.*?\)/g,'').replace(/\b(N|\d+)\b/g,'').replace(/[^A-Z]/g,'');
+let items=[],shown=[],sections=[],at=0,sec='';
+function parse(text){
+  let s='',head=null,mvp=[],inMvp=false;
+  for(const raw of text.split('\n')){
+    const line=raw.trim(),h=line.match(/^##\s+(\d+)\.\s+(.+)/);
+    if(line.startsWith('## ')){s=h?h[2].replace(/\s*\(.*\)$/,''):'';inMvp=/first batch/i.test(line);head=null;if(s)sections.push(s);continue}
+    if(inMvp&&/^\d+\./.test(line))mvp.push(...line.replace(/^\d+\.\s*/,'').split(' / ').map(key));
+    if(!s||!line.startsWith('|')){head=null;continue}
+    const cells=line.replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+    if(!head){head=cells;continue}
+    if(cells.every(c=>/^:?-+:?$/.test(c)))continue;
+    const r=Object.fromEntries(head.map((k,i)=>[k,cells[i]||'']));
+    const t=r.Title||'',main=(t.match(/\*\*(.+?)\*\*/)||[,t])[1],aside=flat(t.replace(/\*\*(.+?)\*\*/,'')).trim();
+    const tag=r['MLF tag']||'',[gag,from]=tag.includes(' · ')?tag.split(' · '):[tag,''];
+    const proj=Object.keys(P).find(k=>P[k][1].test(flat(from||tag)));
+    const trig=Object.keys(r).find(k=>/^Trigger/.test(k));
+    const source=flat(r.Source||r.Detection||'');
+    items.push({sec:s,title:flat(main),aside,gag:flat(gag),from:flat(from)||'MLF',proj,
+      narr:(r.Narrator||'').replace(/^["“]|["”]$/g,'').replace(/^–$/,''),
+      meta:[['Visual',r.Visual],['Rule',r['Rule detail']],['Trigger',trig&&r[trig]]].filter(m=>m[1]),
+      source,src:/^Cam\+/.test(source)?'cam':/^Op\b/.test(source)?'op':'now',mvp:false});
+  }
+  items.forEach(it=>{const k=key(it.title);it.mvp=mvp.some(m=>m&&(k===m||k.startsWith(m)&&m.length>5))});
+}
+const teamTitle=t=>el('team').value==='Blue'?t.replace(/\bRED\b/g,'BLUE'):t;
+function render(){
+  const q=el('q').value.trim().toLowerCase(),pj=el('project').value,so=el('source').value,mv=el('mvpOnly').checked;
+  shown=items.filter(it=>(!sec||it.sec===sec)&&(!pj||it.proj===pj)&&(!mv||it.mvp)&&(!so||it.source.startsWith(so))&&
+    (!q||[it.title,it.aside,it.gag,it.from,it.narr].join(' ').toLowerCase().includes(q)));
+  el('count').textContent=`${shown.length} of ${items.length}`;
+  const groups=sections.map(s=>[s,shown.filter(it=>it.sec===s)]).filter(g=>g[1].length);
+  el('list').innerHTML=groups.length?groups.map(([s,list])=>`<section><h2>${esc(s)} <small>${list.length}</small></h2><div class="grid">${list.map(it=>{const i=shown.indexOf(it);return `
+<article class="card" tabindex="0" data-i="${i}" aria-label="Play ${esc(it.title)}"><figure><div style="background-image:url(${img(it.proj)})"></div>${it.mvp?'<span class="mvp">First batch</span>':''}<span class="src ${it.src}" title="${esc(it.source)}">${esc(it.source.split(/[ (]/)[0]||'–')}</span>
+<h3>${esc(teamTitle(it.title))}${it.aside?`<small>${esc(it.aside)}</small>`:''}</h3></figure>
+<div class="body"><p class="tag"><b>${esc(it.gag)}</b> · ${esc(it.from)}</p>${it.narr?`<blockquote>“${esc(it.narr)}”</blockquote>`:''}
+<dl>${it.meta.map(([k,v])=>`<dt>${k}</dt><dd>${md(v)}</dd>`).join('')}</dl></div></article>`}).join('')}</div></section>`).join(''):'<p>No animations match.</p>';
+}
+function show(i){
+  at=(i+shown.length)%shown.length;const it=shown[at],lane=el('lane'),title=teamTitle(it.title);
+  lane.classList.remove('go');lane.classList.toggle('blue',el('team').value==='Blue');
+  lane.querySelector('.bg').style.backgroundImage=`url(${img(it.proj)})`;
+  lane.querySelector('h2').textContent=title;
+  lane.querySelector('.tag').innerHTML=`<b>${esc(it.gag)}</b> · ${esc(it.from)}`;
+  lane.querySelector('.quote').textContent=it.narr?`“${it.narr}”`:'';
+  lane.querySelector('.credit').textContent=[P[it.proj][0],P[it.proj][2]].filter(Boolean).join(' · ');
+  el('pos').textContent=`${it.sec} · ${at+1} / ${shown.length}`;
+  void lane.offsetWidth;lane.classList.add('go');
+  speechSynthesis?.cancel();
+  if(el('speak').checked&&it.narr&&!el('plain').checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(it.narr);u.rate=.85;u.pitch=.9;setTimeout(()=>speechSynthesis.speak(u),1300)}
+  if(!el('play').open)el('play').showModal();
+}
+el('list').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)show(+c.dataset.i)});
+el('list').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(+c.dataset.i)}});
+el('prev').onclick=()=>show(at-1);el('next').onclick=()=>show(at+1);el('again').onclick=()=>show(at);
+el('close').onclick=()=>el('play').close();el('play').addEventListener('close',()=>window.speechSynthesis?.cancel());
+el('lane').onclick=()=>show(at+1);
+el('play').addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(at+1);if(e.key==='ArrowLeft')show(at-1)});
+for(const id of ['q','project','source','team','mvpOnly'])el(id).addEventListener('input',render);
+el('plain').addEventListener('input',()=>document.body.classList.toggle('plain',el('plain').checked));
+fetch('docs/animation-catalogue.md').then(r=>{if(!r.ok)throw Error(r.status);return r.text()}).then(text=>{
+  parse(text);
+  el('sections').innerHTML=['',...sections].map(s=>`<button aria-pressed="${s===sec}" data-s="${esc(s)}">${esc(s||'All')}</button>`).join('');
+  el('sections').onclick=e=>{const b=e.target.closest('button');if(!b)return;sec=b.dataset.s;el('sections').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
+  const used=[...new Set(items.map(i=>i.proj))];
+  el('project').innerHTML+=used.map(k=>`<option value="${k}">${esc(P[k][0])}</option>`).join('');
+  el('credits').textContent=used.map(k=>P[k][0]+(P[k][2]?` (${P[k][2]})`:'')).join(', ');
+  render();
+}).catch(()=>{el('msg').textContent='Could not load docs/animation-catalogue.md. Serve the repo root with python -m http.server and open this page from localhost.'});
+</script></body></html>
