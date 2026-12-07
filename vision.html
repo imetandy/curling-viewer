@@ -8,13 +8,14 @@
 <div class="team red"><span>Red</span><b id="r">0</b></div><div class="team blue"><span>Blue</span><b id="b">0</b></div><output id="total" class="small"></output>
 <output id="lying">Waiting for rink</output><ol id="ends"></ol>
 <div id="practicePanel" hidden><output id="zone" aria-live="polite"></output><button id="throw">↻ Replay practice end</button></div>
+<button id="playLive" hidden>Start gameplay</button><output id="shot" role="status"></output>
 <div id="cameraControls"><p id="quickHint" role="status"></p><button id="redo" hidden>Recalibrate rink</button><label>Camera <select id="device"><option value="">Default camera</option></select></label><button id="start">Start camera</button> <button id="stop" disabled>Stop camera</button><button id="demo">Replay moving shot</button></div>
 </aside></div>
 <details class="camera-only"><summary>Camera setup &amp; calibration</summary><p>Keep the whole house visible and the webcam fixed. With the rink empty, tap the middle of the button when the green outline follows the outer ring. If the outline is unreliable, capture the empty background here and mark four quarter-turn positions instead.</p><button id="background" disabled>Capture empty background</button> <button id="calibrate" disabled>Mark four outer-ring points</button> <label>Stone diameter (% of house diameter) <input id="ratio" type="number" min="1" max="50" value="15"></label><p id="guide"></p>
 <p>For a tape roll, place it on the screen after capture and click its colour in the video.</p><label>Tape team <select id="tapeTeam"><option>Red</option><option>Blue</option></select></label> <a href="target.html?empty" target="_blank" rel="noopener">Empty rink target</a><output id="tapeState"></output></details>
 <details><summary>Detection mask</summary><canvas id="mask" width="480" height="270"></canvas><p>Red and blue show matching pixels. Grey marks the pale band.</p></details>
 <footer><a href="./">Measurement viewer &amp; end recording</a><a href="https://worldcurling.org/wp-content/uploads/2026/10/Rules-of-Curling-2026.pdf">Curling rules</a></footer></main>
-<dialog id="party" aria-label="Good curl celebration"><canvas id="partyCanvas" width="720" height="360"></canvas><button id="dismiss">Continue</button></dialog>
+<dialog id="party" aria-label="Shot reaction"><canvas id="partyCanvas" width="720" height="360"></canvas><button id="dismiss">Continue</button></dialog>
 <script src="celebration.js"></script>
 <script src="scoring.js"></script>
 <script type="module">
@@ -47,6 +48,31 @@ function showScore(red,blue,label,ends=[]){
   el('r').textContent=red;el('b').textContent=blue;el('end').textContent=label;
   el('ends').replaceChildren(...ends.map((e,i)=>{const li=document.createElement('li');li.textContent='End '+(i+1)+' · '+(e.points?e.team+' +'+e.points:'Blank');return li;}));
 }
+let playing=false, previousLayout=null, sawMovement=false, shots=0;
+function gameplay(active){
+  playing=active;previousLayout=null;sawMovement=false;shots=0;
+  clearParty();
+  document.body.classList.toggle('playing',active);
+  el('mode').textContent=active?'Live game':practice?'Practice':'Camera';
+  el('playLive').textContent=active?'Back to setup':'Start gameplay';
+  el('shot').textContent=active?'Waiting for a still rink…':'';
+}
+el('playLive').onclick=()=>gameplay(!playing);
+function landed(stones,close){
+  const baseline=previousLayout;
+  previousLayout=stones;
+  if(!baseline){el('shot').textContent='Ready for the first delivery';return;}
+  if(!sawMovement)return;
+  sawMovement=false;
+  const changed=stones.filter(s=>!baseline.some(b=>b.team===s.team &&
+    Math.hypot(b.x-s.x,b.y-s.y)<=Math.max(3,(s.right-s.left)*.2)));
+  if(!changed.length)return;
+  shots++;
+  const stone=changed.length===1?changed[0]:null;
+  const caption=close?'MEASURE UP':stone && stone.cm<=.2?'GOOD CURL!':'SHOT LANDED';
+  el('shot').textContent='Shot '+shots+' landed'+(stone?' · '+stone.team:'');
+  reaction(stone?.team || '',caption);
+}
 let awarded=false, partyFrame=0, partyTimer=0;
 if(practice){
   document.body.classList.add('practice');el('practicePanel').hidden=false;
@@ -63,12 +89,15 @@ function award(score,nearest){
   el('total').textContent='Practice final · Red '+(score.team==='Red'?score.points:0)+' — Blue '+(score.team==='Blue'?score.points:0);
   el('zone').textContent='End complete · '+score.team+' scores '+score.points;
   if(nearest>.2)return;
-  el('party').showModal();
+  reaction(score.team,'GOOD CURL!');
+}
+function reaction(team,caption){
+  clearParty();el('party').setAttribute('aria-label',caption);el('party').showModal();
   const start=performance.now(), still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function paint(now){
     if(!el('party').open)return;
     const t=(now-start)/1000;
-    drawCurlScene(el('partyCanvas').getContext('2d'),score.team,still?2.4:t);
+    drawCurlScene(el('partyCanvas').getContext('2d'),team,still?2.4:t,caption);
     if(!still && t<2.5)partyFrame=requestAnimationFrame(paint);
   }
   paint(start);partyTimer=setTimeout(clearParty,3200);
@@ -91,7 +120,7 @@ el('background').onclick=()=>{
   el('tapeState').textContent='Place the roll, then click its coloured tape in the live image.';
 };
 view.onclick=e=>{
-  if(!stream || !raw)return;
+  if(!stream || !raw || playing)return;
   const rect=view.getBoundingClientRect();
   const x=Math.min(raw.width-1,Math.floor((e.clientX-rect.left)*raw.width/rect.width));
   const y=Math.min(raw.height-1,Math.floor((e.clientY-rect.top)*raw.height/rect.height));
@@ -117,7 +146,7 @@ view.onclick=e=>{
   if(!colour)el('tapeState').textContent='Sample a more saturated patch of tape, away from glare and the centre hole.';
 };
 function reset(){
-  clearParty();awarded=false;lastHouse=tee=null;hint('');el('redo').hidden=true;
+  gameplay(false);el('playLive').hidden=true;awarded=false;lastHouse=tee=null;hint('');el('redo').hidden=true;
   if(practice){totals();el('zone').textContent='Red delivering';}
   motionReference=null;quietSince=lastFrameTime=0;calibration=[];radial=null;picking=false;
   el('lying').textContent='Waiting for rink';el('guide').textContent='Capture an empty background, then mark four quarter-turn positions.';el('calibrate').disabled=true;
@@ -140,6 +169,8 @@ function processFrame(source,label){
   if(moving || !quietSince || now-lastFrameTime>750)quietSince=now;
   lastFrameTime=now;
   const stopped=now-quietSince>=1000;
+  el('playLive').hidden=!(stream && radial && background);
+  if(playing && moving && previousLayout)sawMovement=true;
   raw=image;el('calibrate').disabled=!background || !stream;
   el('background').disabled=!stream;
   if(stream && !background)el('tapeState').textContent='Remove the roll and capture the empty background.';
@@ -183,14 +214,15 @@ function processFrame(source,label){
   else if(!radial || !background) situation+=' · calibrate for score';
   else if(!(fraction>=.01 && fraction<=.5)) situation+=' · enter stone diameter';
   else if(stopped || practice){
-    const stones=findStones(image,background,labels,radial,fraction);
+    const detected=findStones(image,background,labels,radial,playing?Infinity:fraction);
     const roll=tape?.roll;
     if(roll){
       const d=radial(roll);
-      const overlaps=stones.filter(s=>s.x>=roll.left-2 && s.x<=roll.right+2 && s.y>=roll.top-2 && s.y<=roll.bottom+2);
-      for(const s of overlaps)stones.splice(stones.indexOf(s),1);
-      if(d<=1+fraction)stones.push({...roll,team:el('tapeTeam').value,cm:d});
+      const overlaps=detected.filter(s=>s.x>=roll.left-2 && s.x<=roll.right+2 && s.y>=roll.top-2 && s.y<=roll.bottom+2);
+      for(const s of overlaps)detected.splice(detected.indexOf(s),1);
+      if(Number.isFinite(d))detected.push({...roll,team:el('tapeTeam').value,cm:d});
     }
+    const stones=detected.filter(s=>s.cm<=1+fraction);
     for(const stone of stones){
       ctx.strokeStyle=stone.team==='Blue'?'#009fff':'#ff544f';ctx.lineWidth=2;
       ctx.strokeRect(stone.left-2,stone.top-2,stone.right-stone.left+5,stone.bottom-stone.top+5);
@@ -199,6 +231,7 @@ function processFrame(source,label){
     if(practice && !awarded)el('zone').textContent=redInside?'Red in the house':'Red outside the house';
     const score=lyingScore(stones);
     const close=stones.some(a=>Math.abs(a.cm-1-fraction)<.02 || stones.some(b=>a.team!==b.team && Math.abs(a.cm-b.cm)<.02));
+    if(playing && stopped)landed(detected,close);
     if(practice && !awarded && stopped && redInside && !close && score.points){
       award(score,Math.min(...stones.filter(s=>s.team===score.team).map(s=>s.cm)));
     }

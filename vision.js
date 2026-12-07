@@ -100,7 +100,7 @@ export function findStones(frame,background,labels,radial,radiusFraction){
       const w=region.right-region.left+1,h=region.bottom-region.top+1;
       if(region.count<20 || Math.min(w,h)<4 || region.count/(w*h)<.17 || w*h>width*height*.18)continue;
       const d=radial(region);
-      if(d<=1+radiusFraction)stones.push({...region,team,cm:d});
+      if(Number.isFinite(d) && d<=1+radiusFraction)stones.push({...region,team,cm:d});
     }
   }
   return stones;

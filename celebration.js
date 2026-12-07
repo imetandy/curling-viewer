@@ -1,6 +1,6 @@
 // A short, silent lane-screen animation. All positions use a 720 × 360 stage.
 let curlGrain;
-function drawCurlScene(ctx, team, seconds) {
+function drawCurlScene(ctx, team, seconds, caption='GOOD CURL!') {
   const blue = team === 'Blue';
   const accent = blue ? '#2f8bff' : '#ff4766';
   const accentDark = blue ? '#1b2cc0' : '#a3194a';
@@ -56,10 +56,10 @@ function drawCurlScene(ctx, team, seconds) {
       star(515+Math.cos(angle)*(48+burst*111),198+Math.sin(angle)*(35+burst*80),2+5*(1-burst),angle+burst,i%2?gold:accent);
     }
     ctx.save();ctx.translate(342,92);ctx.rotate(-.065);ctx.scale(.84+.16*pop,.84+.16*pop);
-    ctx.textAlign='center';ctx.font='italic 1000 88px system-ui';ctx.lineJoin='round';
-    ctx.lineWidth=13;ctx.strokeStyle=ink;ctx.strokeText('GOOD CURL!',3,7);ctx.fillStyle=accentDark;ctx.fillText('GOOD CURL!',3,7);
+    ctx.textAlign='center';ctx.font='italic 1000 76px system-ui';ctx.lineJoin='round';
+    ctx.lineWidth=13;ctx.strokeStyle=ink;ctx.strokeText(caption,3,7);ctx.fillStyle=accentDark;ctx.fillText(caption,3,7);
     const shine=ctx.createLinearGradient(0,-60,0,10);shine.addColorStop(0,'#fff');shine.addColorStop(1,'#5fd0e6');
-    ctx.lineWidth=5;ctx.strokeText('GOOD CURL!',0,0);ctx.fillStyle=shine;ctx.fillText('GOOD CURL!',0,0);ctx.restore();
+    ctx.lineWidth=5;ctx.strokeText(caption,0,0);ctx.fillStyle=shine;ctx.fillText(caption,0,0);ctx.restore();
   }
   if(!curlGrain){
     curlGrain=document.createElement('canvas');curlGrain.width=curlGrain.height=128;
@@ -72,7 +72,7 @@ function drawCurlScene(ctx, team, seconds) {
   const bar=ctx.createLinearGradient(0,0,720,0);sweep.forEach((c,k)=>bar.addColorStop(k/5,c));
   ctx.fillStyle=bar;ctx.fillRect(0,309,720,4);
   ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(0,313);ctx.lineTo(18,313);ctx.lineTo(8,360);ctx.lineTo(0,360);ctx.fill();
-  ctx.fillStyle='#fff';ctx.font='italic 900 23px system-ui';ctx.textAlign='left';ctx.fillText(team.toUpperCase()+' TEAM',25,343);
+  ctx.fillStyle='#fff';ctx.font='italic 900 23px system-ui';ctx.textAlign='left';ctx.fillText((team?team.toUpperCase()+' TEAM':'HOUSE VIEW'),25,343);
 }
 
 function drawClubStone(ctx,x,y,team,scale=1,tilt=0){
