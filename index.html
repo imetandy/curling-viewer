@@ -10,7 +10,7 @@
 <p><a id="modeLink" href="?debug=1">Open debug rink</a> · <a href="vision.html?game">Play debug game</a> · <a href="target.html" target="_blank" rel="noopener">Open camera target</a> · <a href="vision.html">Live rink detection</a> · <a href="animations.html">Animation catalogue</a></p>
 <section class="board" aria-label="Match scoreboard"><div class="matchline"><h2>Match scoreboard</h2><span id="endLabel"></span></div>
 <div class="scoreline"><div class="side red"><b>Red</b><span class="total" id="redTotal">0</span></div><div class="side blue"><span class="total" id="blueTotal">0</span><b>Blue</b></div></div>
-<output id="matchState" aria-live="polite"></output><details><summary>Scorecard</summary><ol id="history"></ol><button id="reopen">Undo last end</button> <button id="restart">New match</button></details></section>
+<output id="matchState" aria-live="polite"></output><details><summary>Scorecard</summary><ol id="history"></ol><button id="reopen">Undo last end</button> </details><button id="restart">Reset score</button></section>
 <p id="mount">Fix the webcam where the whole house is visible. For an angled view, identify four quarter-turn marks on one ring using two perpendicular lines through the button.</p>
 <section id="debugTools" class="panel" hidden><h2>Debug rink</h2><label>Test end <select id="scenario"><option value="red">Red scores two</option><option value="blue">Blue scores two</option><option value="tie">Equal distances</option><option value="blank">Empty house</option></select></label>
 <button id="loadDemo">Load frame</button> <button id="autoMark">Place reference marks</button> <button id="replay">Preview good curl</button><p id="reference"></p></section>
@@ -52,12 +52,18 @@ const debug = new URLSearchParams(location.search).get('debug') === '1';
 const storageKey = debug ? 'curling-viewer.debug.v1' : 'curling-viewer.match.v1';
 let ends = [];
 let storageWarning = '';
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-  if (!Array.isArray(saved) || !saved.every(e => e && typeof e.frame === 'string' &&
-    ['Red','Blue','Blank'].includes(e.team) && Number.isSafeInteger(e.points) && e.points >= 0)) throw Error();
-  ends = saved;
-} catch { storageWarning = ' Previous scorecard unavailable.'; }
+function loadEnds() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (!Array.isArray(saved) || !saved.every(e => e && typeof e.frame === 'string' &&
+      ['Red','Blue','Blank'].includes(e.team) && Number.isSafeInteger(e.points) && e.points >= 0)) throw Error();
+    ends = saved; storageWarning = '';
+  } catch { storageWarning = ' Previous scorecard unavailable.'; }
+}
+loadEnds();
+window.addEventListener('storage', event => {
+  if (event.key === storageKey || event.key === null) { loadEnds(); drawMatch(); }
+});
 function persist() {
   try { localStorage.setItem(storageKey, JSON.stringify(ends)); storageWarning = ''; }
   catch { storageWarning = ' Scores will last only until this tab closes.'; }
@@ -114,10 +120,7 @@ el('reopen').onclick = () => {
 };
 el('restart').onclick = () => {
   if (!confirm('Clear the scorecard and start a new six-end match?')) return;
-  ends = []; capturedAt = ''; points.length = 0;
-  canvas.hidden = true; el('empty').hidden = !video.hidden;
-  el('ranking').replaceChildren(); el('save').disabled = el('photo').disabled = true;
-  persist(); drawMatch(); if(debug) loadDebug(); else status('Freeze a new frame to measure the first end.');
+  ends = []; persist(); drawMatch();
 };
 drawMatch();
 function render() {

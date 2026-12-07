@@ -6,7 +6,7 @@
 <section class="arena"><div class="cap"><h2>House view</h2><span id="mode">Camera</span></div><div class="ice"><video hidden muted playsinline></video><canvas id="view" width="480" height="270"></canvas></div><output id="state" role="status">Waiting for rink</output></section>
 <aside><div class="cap"><h2>Scorecard</h2><span id="end">Match</span></div>
 <div class="team red"><span>Red</span><b id="r">0</b></div><div class="team blue"><span>Blue</span><b id="b">0</b></div><output id="total" class="small"></output>
-<output id="lying">Waiting for rink</output><ol id="ends"></ol>
+<output id="lying">Waiting for rink</output><ol id="ends"></ol><button id="resetScore">Reset score</button>
 <div id="practicePanel" hidden><output id="zone" aria-live="polite"></output><button id="throw">↻ Replay practice end</button></div>
 <button id="playLive" hidden>Start gameplay</button><output id="shot" role="status"></output>
 <div id="cameraControls"><p id="quickHint" role="status"></p><button id="redo" hidden>Recalibrate rink</button><label>Camera <select id="device"><option value="">Default camera</option></select></label><button id="start">Start camera</button> <button id="stop" disabled>Stop camera</button><button id="demo">Replay moving shot</button></div>
@@ -112,6 +112,20 @@ function totals(){
   }catch{el('total').textContent='Match score unavailable';return;}
   el('total').textContent='Recorded match · Red '+red+' — Blue '+blue;
 }
+el('resetScore').onclick=()=>{
+  const question=practice?'Reset this practice score to 0–0?':'Clear all recorded ends and reset the match to 0–0?';
+  if(!confirm(question))return;
+  if(practice){
+    ++revision;clearTimeout(timer);clearParty();awarded=false;
+    el('zone').textContent='Replay the practice end to deliver again.';
+    el('lying').textContent='Ready for replay';
+  }else{
+    try{localStorage.setItem('curling-viewer.match.v1','[]');}
+    catch{alert('Unable to save the score reset in this browser.');return;}
+    if(playing)gameplay(true);
+  }
+  totals();
+};
 totals();window.addEventListener('storage',totals);
 el('calibrate').onclick=()=>{tee=null;calibration=[];radial=null;picking=true;el('guide').textContent='Tap outer-ring quarter-turn mark 1 of 4.';};
 el('background').onclick=()=>{
