@@ -89,6 +89,15 @@ export class RinkLighting {
           for(let k=0;k<3;k++) {
             if(data[j+k]<this.low[j+k]-14 || data[j+k]>this.high[j+k]+14) novel=true;
           }
+          const r=data[j]*balance[0],g=data[j+1]*balance[1],b=data[j+2]*balance[2];
+          const red=r>g*1.44 && r>b*1.42 && r-g>18;
+          const blue=b>g*1.36 && b>r*1.65 && b-r>18;
+          // A new handle colour can fall inside all three independent channel
+          // ranges. Compare its colour contrast against the matched exposure.
+          const priorContrast=(base[j]+12)*gain[0]-(base[j+2]+12)*gain[2];
+          const colourShift=data[j]-data[j+2]-priorContrast;
+          if(red && colourShift>55 && neutral[j]-neutral[j+2]<24)novel=true;
+          if(blue && colourShift< -55 && neutral[j+2]-neutral[j]<24)novel=true;
           for (let k=0; k<3; k++) {
             const expected = Math.min(255,Math.max(0,(base[j+k]+12)*gain[k]-12));
             const delta = data[j+k]-expected;
@@ -98,9 +107,8 @@ export class RinkLighting {
           corrected.data[j+3] = 255;
           this.foreground[j/4]=Number(novel && residual>24);
           if(novel){
-            const r=data[j]*balance[0],g=data[j+1]*balance[1],b=data[j+2]*balance[2];
-            if(r>g*1.44 && r>b*1.42 && r-g>18)this.teams[j/4]=2;
-            else if(b>g*1.36 && b>r*1.65 && b-r>18)this.teams[j/4]=1;
+            if(red)this.teams[j/4]=2;
+            else if(blue)this.teams[j/4]=1;
           }
           if (x%8===0 && y%8===0) { samples++; if(residual>32) inconsistent++; }
         }

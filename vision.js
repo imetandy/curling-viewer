@@ -119,7 +119,9 @@ export function frameMotion(a,b){
 export function trackedStones(frame,lighting,radial,expectedArea,limit){
   const labels=lighting.teams;
   for(let i=0;i<labels.length;i++)if(!lighting.foreground[i])labels[i]=0;
-  const parts=findStones(frame,lighting.best.frame,labels,radial,limit-1)
+  // Elevated handles can project beyond the far rim while the base is in play.
+  // Apply the radial cutoff after estimating the point on the ice.
+  const parts=findStones(frame,lighting.best.frame,labels,()=>0,0)
     .filter(p=>p.count>=Math.max(20,expectedArea*.021) && p.count<=expectedArea*3)
     .sort((a,b)=>b.count-a.count);
   const radius=Math.max(5,Math.sqrt(expectedArea)*.79),stones=[];
@@ -130,7 +132,9 @@ export function trackedStones(frame,lighting,radial,expectedArea,limit){
       if(p.team===seed.team && Math.hypot(p.x-seed.x,p.y-seed.y)<=radius)group.push(...parts.splice(i,1));
     }
     const count=group.reduce((n,p)=>n+p.count,0);
-    if(count<Math.max(20,expectedArea*.033))continue;
+    // Tiny colour fringes on a ring boundary also survive subtraction.
+    // A handle needs enough connected colour to locate a stone reliably.
+    if(count<Math.max(20,expectedArea*.045))continue;
     const x=group.reduce((n,p)=>n+p.count*p.x,0)/count;
     let y=group.reduce((n,p)=>n+p.count*p.y,0)/count;
     const left=Math.min(...group.map(p=>p.left)),right=Math.max(...group.map(p=>p.right));
@@ -158,4 +162,33 @@ export function trackedStones(frame,lighting,radial,expectedArea,limit){
     Math.min(handle.right,stone.right)-Math.max(handle.left,stone.left)>
       .5*Math.min(handle.right-handle.left,stone.right-stone.left)
   ));
+}
+
+// At the image border a stone can show its body while the handle or centre is
+// out of frame. Look for a solid foreground patch inside the calibrated house.
+export function obscuredEdge(frame, foreground, radial, fraction, expectedArea) {
+  const {width,height}=frame;
+  const band=Math.max(4,Math.min(16,Math.round(Math.sqrt(expectedArea)*.24)));
+  const step=Math.max(3,Math.round(band/2));
+  for(const side of ['right','left','bottom','top']){
+    const vertical=side==='right' || side==='left';
+    const length=vertical ? height : width;
+    let run=0;
+    for(let start=0;start+step<=length;start+=step){
+      const far=side==='right' || side==='bottom';
+      const cross=far ? (vertical ? width : height)-1 : 0;
+      const along=start+step/2;
+      const position=vertical ? {x:cross,y:along} : {x:along,y:cross};
+      let changed=0;
+      if(radial(position)<=1+fraction){
+        for(let a=start;a<start+step;a++)for(let d=0;d<band;d++){
+          const k=far ? cross-d : d;
+          changed+=foreground[vertical ? a*width+k : k*width+a];
+        }
+      }
+      run=changed>band*step*.55 ? run+1 : 0;
+      if(run>=2)return side;
+    }
+  }
+  return null;
 }

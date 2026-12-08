@@ -19,12 +19,13 @@
 <script src="celebration.js"></script>
 <script src="scoring.js"></script>
 <script type="module">
-import {detectHouse,detectTape,chroma,findStones,trackedStones,frameMotion} from './vision.js';
+import {detectHouse,detectTape,chroma,findStones,trackedStones,obscuredEdge,frameMotion} from './vision.js';
 import {loadRinkSetup} from './rink-setup.js';
 import {RinkLighting,sameLayout,persistentStones} from './lighting.js';
 const el=id=>document.getElementById(id), video=document.querySelector('video');
 const view=el('view'), mask=el('mask'), ctx=view.getContext('2d',{willReadFrequently:true}), maskCtx=mask.getContext('2d');
-let stream=null, timer=0, revision=0;
+let stream=null, timer=0, revision=0, waitingForCamera=false;
+const requestedCamera=new URLSearchParams(location.search).get('camera');
 let lastCameraFrame=null, raw=null, background=null, colour=null, lastHouse=null, tee=null;
 let lighting=null, captureUntil=0, candidate=null, agreeing=0, lastGood=0, stableSince=0, houseArea=0;
 function captureLights(){
@@ -91,7 +92,7 @@ el('playLive').onclick=()=>gameplay(!playing);
 function landed(stones,close){
   const baseline=previousLayout;
   previousLayout=stones;
-  if(!baseline){el('shot').textContent='Ready for the first delivery';return;}
+  if(!baseline){el('shot').textContent=shots?'Ready for the next delivery':'Ready for the first delivery';return;}
   if(!sawMovement)return;
   sawMovement=false;
   const changed=stones.filter(s=>!baseline.some(b=>sameLayout([s],[b])));
@@ -209,7 +210,7 @@ function processFrame(source,label){
   }
   analysisCtx.drawImage(source,0,0,w,h);
   let image=analysisCtx.getImageData(0,0,w,h);
-  if(stream)lastCameraFrame=image;
+  if(stream){lastCameraFrame=image;el('loadLabel').hidden=false;}
   if(!playing)ctx.drawImage(analysis,0,0);
   const now=performance.now();
   if(stream && captureUntil){
@@ -225,6 +226,7 @@ function processFrame(source,label){
     image=lighting.correct(image);
     if(!image){
       if(now-lastGood>900)el('state').textContent='Lighting interference · holding the last reading';
+      if(playing && now-lastGood>3000)el('lying').textContent='Waiting for a clear view of the stones';
       return;
     }
   }
@@ -294,9 +296,12 @@ function processFrame(source,label){
       for(const s of overlaps)detected.splice(detected.indexOf(s),1);
       if(Number.isFinite(d))detected.push({...roll,team:el('tapeTeam').value,cm:d});
     }
+    let edge=null;
     if(stream){
       layoutHistory=layoutHistory.filter(f=>now-f.time<=6500).slice(-6);
-      layoutHistory.push({time:now,stones:detected});
+      const currentEdge=playing && lighting && obscuredEdge(image,lighting.foreground,radial,fraction,expectedArea);
+      layoutHistory.push({time:now,stones:detected,edge:currentEdge});
+      edge=layoutHistory.find(f=>f.edge && layoutHistory.filter(other=>other.edge===f.edge).length>=Math.max(2,layoutHistory.length*.58))?.edge;
       detected=persistentStones(layoutHistory);
       moving=!sameLayout(candidate,detected);
       if(moving || now-lastGood>6500){
@@ -316,48 +321,81 @@ function processFrame(source,label){
     if(practice && !awarded)el('zone').textContent=redInside?'Red in the house':'Red outside the house';
     const score=lyingScore(stones);
     const close=stones.some(a=>Math.abs(a.cm-1-fraction)<.02 || stones.some(b=>a.team!==b.team && Math.abs(a.cm-b.cm)<.02));
-    if(playing && stopped)landed(detected,close);
+    if(edge){
+      previousLayout=null;sawMovement=false;
+      el('shot').textContent='Shot calls paused until the edge clears';
+    }else if(playing && stopped)landed(detected,close);
     if(practice && !awarded && stopped && redInside && !close && score.points){
       award(score,Math.min(...stones.filter(s=>s.team===score.team).map(s=>s.cm)));
     }
     if(stopped && playing)situation+=' · '+stones.filter(s=>s.team==='Red').length+' red, '+stones.filter(s=>s.team==='Blue').length+' blue in house';
     if(stopped)situation+=' · '+(close?'Close call — measure':score.points?score.team+' lying '+score.points:'No counters detected');
+    if(edge){
+      const red=stones.filter(s=>s.team==='Red').length;
+      situation='Check '+edge+' edge of camera · '+red+' red, '+(stones.length-red)+' blue tracked · score pending';
+    }
   }
   if(el('lying').textContent!==situation)el('lying').textContent=situation;
   const message=label+' · '+(radial?'Calibrated rink':house?'House detected · rim coverage '+house.hits+'/64':'Searching for house');
   if(el('state').textContent!==message)el('state').textContent=message;
 }
 async function start(){
-  reset();const current=revision;el('device').disabled=true;el('state').textContent='Opening camera…';
+  reset();waitingForCamera=false;
+  const current=revision;el('device').disabled=true;el('state').textContent='Opening camera…';
+  const match=requestedCamera;
+  const matches=d=>d.label.toLowerCase().includes(match.toLowerCase());
+  const openCamera=deviceId=>navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},...(deviceId?{deviceId:{exact:deviceId}}:{})},audio:false});
   try{
     let camera=el('device').value;
-    const match=new URLSearchParams(location.search).get('camera');
     if(!camera && match){
-      const devices=await navigator.mediaDevices.enumerateDevices();
-      camera=devices.find(d=>d.kind==='videoinput' && d.label.toLowerCase().includes(match.toLowerCase()))?.deviceId;
+      const devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+      camera=devices.find(matches)?.deviceId;
+      if(!camera && devices.some(d=>d.label))throw new DOMException('Requested camera disconnected','NotFoundError');
     }
-    const opened=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},...(camera?{deviceId:{exact:camera}}:{})},audio:false});
+    let opened=await openCamera(camera);
+    if(!camera && match && !matches(opened.getVideoTracks()[0])){
+      opened.getTracks().forEach(t=>t.stop());
+      const devices=await navigator.mediaDevices.enumerateDevices();
+      const wanted=devices.find(d=>d.kind==='videoinput' && matches(d));
+      if(!wanted)throw new DOMException('Requested camera disconnected','NotFoundError');
+      if(current!==revision)return;
+      opened=await openCamera(wanted.deviceId);
+    }
     if(current!==revision){opened.getTracks().forEach(t=>t.stop());return;}
     stream=opened;video.srcObject=stream;await video.play();
     const devices=await navigator.mediaDevices.enumerateDevices();
     if(current!==revision)return;
     el('device').replaceChildren(...devices.filter(d=>d.kind==='videoinput').map((d,i)=>new Option(d.label||'Camera '+(i+1),d.deviceId)));
     const track=stream.getVideoTracks()[0];el('device').value=track.getSettings().deviceId;
-    el('loadLabel').hidden=false;el('stop').disabled=false;el('device').disabled=false;
-    track.onended=()=>{if(current===revision){reset();el('state').textContent='Camera disconnected.';}};
-    function next(){
-      if(current!==revision)return;
-      if(video.readyState>=2)processFrame(video,'Live · '+track.label);
-      timer=setTimeout(next,90);
-    }
-    next();
+    el('stop').disabled=false;el('device').disabled=false;
+    track.onended=()=>{if(current===revision){reset();waitingForCamera=Boolean(match);el('device').replaceChildren();el('state').textContent='Camera disconnected.';}};
     let saved;
     try{saved=sessionStorage.getItem('curling.loadedRink');}catch{}
-    if(saved && raw){
-      try{await applySetup(new Blob([saved]));}catch{hint('Camera setup changed. Calibrate the empty rink.');}
+    let lastMediaTime=-Infinity;
+    let lastDecodedFrame=-1;
+    function next(){
+      if(current!==revision)return;
+      // Only distinct camera frames can vote for a settled layout.
+      const mediaTime=video.currentTime;
+      const decoded=video.getVideoPlaybackQuality?.().totalVideoFrames;
+      if(video.readyState>=2 && mediaTime-lastMediaTime>=.085 && (!decoded || decoded!==lastDecodedFrame)){
+        processFrame(video,'Live · '+track.label);
+        lastMediaTime=mediaTime;lastDecodedFrame=decoded;
+      }
+      if(saved && raw){
+        const file=new Blob([saved]);saved=null;
+        applySetup(file).catch(()=>hint('Camera setup changed. Calibrate the empty rink.'));
+      }
+      timer=setTimeout(next,45);
     }
-  }catch(error){if(current===revision){reset();el('state').textContent='Camera unavailable · '+error.name+'. Check browser camera permissions.';}}
+    next();
+  }catch(error){
+    if(current!==revision)return;
+    reset();waitingForCamera=Boolean(match && error.name==='NotFoundError');
+    el('state').textContent=waitingForCamera?'Reconnect '+match+' to resume camera setup.':'Camera unavailable · '+error.name+'. Check browser camera permissions.';
+  }
 }
+navigator.mediaDevices?.addEventListener('devicechange',()=>{if(waitingForCamera)start();});
 // Paint the practice broadcast after analysing the unadorned camera fixture.
 function paintPractice(t){
   ctx.save();ctx.scale(view.width/720,view.height/405);
@@ -413,7 +451,7 @@ async function sample(){
 }
 el('start').onclick=el('device').onchange=start;
 el('throw').onclick=el('demo').onclick=sample;
-el('stop').onclick=()=>{reset();el('state').textContent='Camera stopped.';};
+el('stop').onclick=()=>{waitingForCamera=false;reset();el('state').textContent='Camera stopped.';};
 window.addEventListener('pagehide',reset);
 if(!practice && new URLSearchParams(location.search).has("live")) start(); else sample();
 </script></body></html>
